@@ -268,12 +268,15 @@ final class FullScreenArtworkWindowManager: ObservableObject {
     @Published private(set) var isShowingSpotifyCanvasFallback = false
     var onDismiss: (() -> Void)?
 
+    private nonisolated static let stagingDirectory = AppStoragePaths.temporary
+        .appendingPathComponent("Wallpaper", isDirectory: true)
+
     private let wallpaperPlistURL: URL = {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/com.apple.wallpaper/Store/Index.plist")
     }()
     private let backupPlistURL: URL = {
-        FileManager.default.temporaryDirectory
+        FullScreenArtworkWindowManager.stagingDirectory
             .appendingPathComponent("atoll_wallpaper_backup.plist")
     }()
     private let aerialManifestURL: URL = {
@@ -290,15 +293,15 @@ final class FullScreenArtworkWindowManager: ObservableObject {
     }()
     private let customLiveWallpaperAssetID = "6D6834A4-2F0F-479A-B053-7D4DC5CB8EB7"
     private let liveWallpaperManifestBackupURL: URL = {
-        FileManager.default.temporaryDirectory
+        FullScreenArtworkWindowManager.stagingDirectory
             .appendingPathComponent("atoll_aerial_manifest_backup.json")
     }()
     private let liveWallpaperVideoBackupURL: URL = {
-        FileManager.default.temporaryDirectory
+        FullScreenArtworkWindowManager.stagingDirectory
             .appendingPathComponent("atoll_aerial_video_backup.mov")
     }()
     private let liveWallpaperThumbnailBackupURL: URL = {
-        FileManager.default.temporaryDirectory
+        FullScreenArtworkWindowManager.stagingDirectory
             .appendingPathComponent("atoll_aerial_thumbnail_backup.png")
     }()
     private var artworkFileURL: URL?
@@ -418,7 +421,7 @@ final class FullScreenArtworkWindowManager: ObservableObject {
                 let url = self.artworkCacheFileURL(for: fingerprint)
                 Task.detached(priority: .utility) {
                     guard let pngData = self.encodeToPNG(newArt) else { return }
-                    try? pngData.write(to: url, options: .atomic)
+                    guard (try? Self.writeStagedImage(pngData, to: url)) != nil else { return }
                     await MainActor.run {
                         self.cachedArtworkPNG = url
                         self.cachedArtworkFingerprint = fingerprint
@@ -732,7 +735,7 @@ final class FullScreenArtworkWindowManager: ObservableObject {
         let tempURL = artworkCacheFileURL(for: fingerprint)
 
         do {
-            try encoded.write(to: tempURL, options: .atomic)
+            try Self.writeStagedImage(encoded, to: tempURL)
             cachedArtworkPNG = tempURL
             cachedArtworkFingerprint = fingerprint
             return tempURL
@@ -758,7 +761,7 @@ final class FullScreenArtworkWindowManager: ObservableObject {
         let tempURL = blurredArtworkCacheFileURL(for: fingerprint, pixelSize: pixelSize)
 
         do {
-            try encoded.write(to: tempURL, options: .atomic)
+            try Self.writeStagedImage(encoded, to: tempURL)
             cachedBlurredArtworkPNG = tempURL
             cachedBlurredArtworkFingerprint = fingerprint
             cachedBlurredArtworkPixelSize = pixelSize
@@ -766,6 +769,11 @@ final class FullScreenArtworkWindowManager: ObservableObject {
         } catch {
             return nil
         }
+    }
+
+    private nonisolated static func writeStagedImage(_ data: Data, to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
     }
 
     private func wallpaperPixelSize(for screen: NSScreen) -> CGSize {
@@ -779,7 +787,7 @@ final class FullScreenArtworkWindowManager: ObservableObject {
 
     private func artworkCacheFileURL(for fingerprint: String) -> URL {
         let normalizedFingerprint = normalizedFingerprintComponent(fingerprint)
-        return FileManager.default.temporaryDirectory
+        return FullScreenArtworkWindowManager.stagingDirectory
             .appendingPathComponent("atoll_artwork_wallpaper_\(normalizedFingerprint).png")
     }
 
@@ -787,7 +795,7 @@ final class FullScreenArtworkWindowManager: ObservableObject {
         let normalizedFingerprint = normalizedFingerprintComponent(fingerprint)
         let width = Int(pixelSize.width.rounded())
         let height = Int(pixelSize.height.rounded())
-        return FileManager.default.temporaryDirectory
+        return FullScreenArtworkWindowManager.stagingDirectory
             .appendingPathComponent("atoll_artwork_wallpaper_blurred_\(normalizedFingerprint)_\(width)x\(height).png")
     }
 
@@ -1084,10 +1092,10 @@ final class FullScreenArtworkWindowManager: ObservableObject {
                 return nil
             }
 
-            let destinationURL = FileManager.default.temporaryDirectory
+            let destinationURL = FullScreenArtworkWindowManager.stagingDirectory
                 .appendingPathComponent(UUID().uuidString)
                 .appendingPathExtension(sourceURL.pathExtension.isEmpty ? "mp4" : sourceURL.pathExtension)
-            try? FileManager.default.removeItem(at: destinationURL)
+            try FileManager.default.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: temporaryURL, to: destinationURL)
             return destinationURL
         } catch {
@@ -1152,7 +1160,12 @@ final class FullScreenArtworkWindowManager: ObservableObject {
         let fm = FileManager.default
         guard fm.fileExists(atPath: sourceURL.path) else { return }
         guard !fm.fileExists(atPath: backupURL.path) else { return }
-        try? fm.copyItem(at: sourceURL, to: backupURL)
+        do {
+            try fm.createDirectory(at: backupURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: sourceURL, to: backupURL)
+        } catch {
+            print("[FullScreenArtworkWindowManager] Failed to back up resource: \(error.localizedDescription)")
+        }
     }
 
     private func restoreLiveWallpaperResources() {
@@ -1580,7 +1593,7 @@ final class FullScreenArtworkWindowManager: ObservableObject {
 
     private func backupWallpaperConfig() {
         guard !hasValidBackup else { return }
-        try? FileManager.default.copyItem(at: wallpaperPlistURL, to: backupPlistURL)
+        Self.backupItemIfNeeded(at: wallpaperPlistURL, backupURL: backupPlistURL)
     }
 
     private func applyArtworkToPlist(imageURL: URL) -> Bool {

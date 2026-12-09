@@ -21,7 +21,6 @@
  */
 
 import Foundation
-import Defaults
 
 public protocol ImageServiceProtocol {
     func fetchImageData(from url: URL) async throws -> Data
@@ -35,28 +34,17 @@ public final class ImageService: ImageServiceProtocol {
     private init() {
         let config = URLSessionConfiguration.default
         
-        // Create proper cache directory path
-        let cacheDir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        let artworkCachePath = cacheDir.appendingPathComponent("artwork_cache").path
+        let artworkCacheDirectory = AppStoragePaths.caches.appendingPathComponent("artwork_cache", isDirectory: true)
+        try? FileManager.default.createDirectory(at: artworkCacheDirectory, withIntermediateDirectories: true)
         
         let cache = URLCache(memoryCapacity: 50 * 1024 * 1024, // 50MB
                              diskCapacity: 100 * 1024 * 1024, // 100MB
-                             diskPath: artworkCachePath)
+                             directory: artworkCacheDirectory)
         config.urlCache = cache
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 30
         config.httpShouldSetCookies = false
         self.session = URLSession(configuration: config)
-
-        performLegacyCacheCleanupIfNeeded()
-    }
-
-    private func performLegacyCacheCleanupIfNeeded() {
-
-        if !Defaults[.didClearLegacyURLCacheV1] {
-            URLCache.shared.removeAllCachedResponses()
-            Defaults[.didClearLegacyURLCacheV1] = true
-        }
     }
 
     public func fetchImageData(from url: URL) async throws -> Data {

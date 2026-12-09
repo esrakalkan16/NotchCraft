@@ -29,25 +29,10 @@ final class ExtensionLockScreenWidgetManager: ObservableObject {
     private let authorizationManager = ExtensionAuthorizationManager.shared
     private let maxCapacityKey = Defaults.Keys.extensionLockScreenWidgetCapacity
     private var presentationController: ExtensionLockScreenWidgetPresentationController!
-    private let eventBridge = ExtensionEventBridge.shared
-    private var widgetObserver: NSObjectProtocol?
-    private var suppressBroadcast = false
-    private let currentProcessID = ProcessInfo.processInfo.processIdentifier
 
     private init() {
-        activeWidgets = eventBridge.loadPersistedLockScreenWidgets()
-        sortWidgets()
         presentationController = ExtensionLockScreenWidgetPresentationController(manager: self)
         presentationController.activate()
-        widgetObserver = eventBridge.observeLockScreenWidgetSnapshots { [weak self] payloads, sourcePID in
-            self?.applySnapshot(payloads, sourcePID: sourcePID)
-        }
-    }
-
-    deinit {
-        if let token = widgetObserver {
-            eventBridge.removeObserver(token)
-        }
     }
 
     func present(descriptor: AtollLockScreenWidgetDescriptor, bundleIdentifier: String) throws {
@@ -70,7 +55,6 @@ final class ExtensionLockScreenWidgetManager: ObservableObject {
             sortWidgets()
             authorizationManager.recordActivity(for: bundleIdentifier, scope: .lockScreenWidgets)
             Logger.log("Replaced extension widget \(descriptor.id) for \(bundleIdentifier)", category: .extensions)
-            broadcastSnapshot()
             return
         }
 
@@ -88,7 +72,6 @@ final class ExtensionLockScreenWidgetManager: ObservableObject {
         sortWidgets()
         authorizationManager.recordActivity(for: bundleIdentifier, scope: .lockScreenWidgets)
         logDiagnostics("Queued lock screen widget \(descriptor.id) for \(bundleIdentifier); total widgets: \(activeWidgets.count)")
-        broadcastSnapshot()
     }
 
     func update(descriptor: AtollLockScreenWidgetDescriptor, bundleIdentifier: String) throws {
@@ -109,7 +92,6 @@ final class ExtensionLockScreenWidgetManager: ObservableObject {
         sortWidgets()
         authorizationManager.recordActivity(for: bundleIdentifier, scope: .lockScreenWidgets)
         logDiagnostics("Updated lock screen widget \(descriptor.id) for \(bundleIdentifier)")
-        broadcastSnapshot()
     }
 
     func dismiss(widgetID: String, bundleIdentifier: String) {
@@ -120,7 +102,6 @@ final class ExtensionLockScreenWidgetManager: ObservableObject {
             ExtensionXPCServiceHost.shared.notifyWidgetDismiss(bundleIdentifier: bundleIdentifier, widgetID: widgetID)
             ExtensionRPCServer.shared.notifyWidgetDismiss(bundleIdentifier: bundleIdentifier, widgetID: widgetID)
             logDiagnostics("Removed lock screen widget \(widgetID) for \(bundleIdentifier); remaining: \(activeWidgets.count)")
-            broadcastSnapshot()
         }
     }
 
@@ -135,7 +116,6 @@ final class ExtensionLockScreenWidgetManager: ObservableObject {
         }
         if !ids.isEmpty {
             logDiagnostics("Removed all lock screen widgets for \(bundleIdentifier); ids: \(ids.joined(separator: ", "))")
-            broadcastSnapshot()
         }
     }
 
@@ -146,25 +126,6 @@ final class ExtensionLockScreenWidgetManager: ObservableObject {
             }
             return lhs.priority > rhs.priority
         }
-    }
-
-    private func broadcastSnapshot() {
-        guard !suppressBroadcast else { return }
-        eventBridge.broadcastLockScreenWidgetSnapshot(activeWidgets)
-        logDiagnostics("Broadcasted lock screen widget snapshot (count: \(activeWidgets.count))")
-    }
-
-    private func applySnapshot(_ payloads: [ExtensionLockScreenWidgetPayload], sourcePID: Int32) {
-        guard sourcePID != currentProcessID else { return }
-        suppressBroadcast = true
-        activeWidgets = payloads.sorted { lhs, rhs in
-            if lhs.priority == rhs.priority {
-                return lhs.receivedAt < rhs.receivedAt
-            }
-            return lhs.priority > rhs.priority
-        }
-        suppressBroadcast = false
-        logDiagnostics("Applied external lock screen widget snapshot from PID \(sourcePID) (count: \(payloads.count))")
     }
 
     private func logDiagnostics(_ message: String) {

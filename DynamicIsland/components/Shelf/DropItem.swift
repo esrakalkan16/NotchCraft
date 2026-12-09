@@ -50,12 +50,12 @@ extension TrayDrop {
 }
 
 extension TrayDrop.DropItem {
-    static let mainDir = "CopiedItems"
+    static let storageDirectory = AppStoragePaths.applicationSupport
+        .appendingPathComponent("CopiedItems", isDirectory: true)
 
     var storageURL: URL {
-        documentsDirectory
-            .appendingPathComponent(Self.mainDir)
-            .appendingPathComponent(id.uuidString)
+        Self.storageDirectory
+            .appendingPathComponent(id.uuidString, isDirectory: true)
             .appendingPathComponent(fileName)
     }
 

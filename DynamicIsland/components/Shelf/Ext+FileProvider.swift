@@ -23,9 +23,9 @@ import UniformTypeIdentifiers
 extension NSItemProvider {
     private func duplicateToOurStorage(_ url: URL?) throws -> URL? {
         guard let url else { return nil }
-        let temp = temporaryDirectory
-            .appendingPathComponent("TemporaryDrop")
-            .appendingPathComponent(UUID().uuidString)
+        let temp = AppStoragePaths.caches
+            .appendingPathComponent("TemporaryDrop", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
             .appendingPathComponent(url.lastPathComponent)
         try? FileManager.default.createDirectory(
             at: temp.deletingLastPathComponent(),

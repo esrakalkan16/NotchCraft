@@ -192,8 +192,7 @@ class ClipboardManager: ObservableObject {
     
     // Directory for storing clipboard data files
     static let clipboardDataDirectory: URL = {
-        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        let clipboardDir = documentsPath.appendingPathComponent("ClipboardData")
+        let clipboardDir = AppStoragePaths.applicationSupport.appendingPathComponent("ClipboardData", isDirectory: true)
         
         // Create directory if it doesn't exist
         try? FileManager.default.createDirectory(at: clipboardDir, withIntermediateDirectories: true)

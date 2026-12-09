@@ -29,24 +29,8 @@ final class ExtensionNotchExperienceManager: ObservableObject {
 
     private let authorizationManager = ExtensionAuthorizationManager.shared
     private let maxCapacityKey = Defaults.Keys.extensionNotchExperienceCapacity
-    private let eventBridge = ExtensionEventBridge.shared
-    private var observerToken: NSObjectProtocol?
-    private var suppressBroadcast = false
-    private let currentProcessID = ProcessInfo.processInfo.processIdentifier
 
-    private init() {
-        activeExperiences = eventBridge.loadPersistedNotchExperiences()
-        sortExperiences()
-        observerToken = eventBridge.observeNotchExperienceSnapshots { [weak self] payloads, sourcePID in
-            self?.applySnapshot(payloads, sourcePID: sourcePID)
-        }
-    }
-
-    deinit {
-        if let observerToken {
-            eventBridge.removeObserver(observerToken)
-        }
-    }
+    private init() {}
 
     // MARK: - Presentation Lifecycle
 
@@ -92,7 +76,6 @@ final class ExtensionNotchExperienceManager: ObservableObject {
         }
 
         authorizationManager.recordActivity(for: bundleIdentifier, scope: .notchExperiences)
-        broadcastSnapshot()
 
         if let tabConfig = descriptor.tab, Defaults[.enableExtensionNotchTabs] {
             Logger.log("Notch experience tab ready (title: \(tabConfig.title))", category: .extensions)
@@ -126,7 +109,6 @@ final class ExtensionNotchExperienceManager: ObservableObject {
         sortExperiences()
         authorizationManager.recordActivity(for: bundleIdentifier, scope: .notchExperiences)
         logDiagnostics("Updated notch experience \(descriptor.id) for \(bundleIdentifier)")
-        broadcastSnapshot()
     }
 
     func dismiss(experienceID: String, bundleIdentifier: String) {
@@ -139,7 +121,6 @@ final class ExtensionNotchExperienceManager: ObservableObject {
         ExtensionXPCServiceHost.shared.notifyNotchExperienceDismiss(bundleIdentifier: bundleIdentifier, experienceID: experienceID)
         ExtensionRPCServer.shared.notifyNotchExperienceDismiss(bundleIdentifier: bundleIdentifier, experienceID: experienceID)
         logDiagnostics("Removed notch experience \(experienceID) for \(bundleIdentifier); remaining: \(activeExperiences.count)")
-        broadcastSnapshot()
     }
 
     func dismissAll(for bundleIdentifier: String) {
@@ -155,7 +136,6 @@ final class ExtensionNotchExperienceManager: ObservableObject {
         }
         if !ids.isEmpty {
             logDiagnostics("Removed all notch experiences for \(bundleIdentifier); ids: \(ids.joined(separator: ", "))")
-            broadcastSnapshot()
         }
     }
 
@@ -198,20 +178,6 @@ final class ExtensionNotchExperienceManager: ObservableObject {
             return lhs.receivedAt < rhs.receivedAt
         }
         return lhs.priority > rhs.priority
-    }
-
-    private func broadcastSnapshot() {
-        guard !suppressBroadcast else { return }
-        eventBridge.broadcastNotchExperienceSnapshot(activeExperiences)
-        logDiagnostics("Broadcasted notch experience snapshot (count: \(activeExperiences.count))")
-    }
-
-    private func applySnapshot(_ payloads: [ExtensionNotchExperiencePayload], sourcePID: Int32) {
-        guard sourcePID != currentProcessID else { return }
-        suppressBroadcast = true
-        activeExperiences = payloads.sorted(by: descriptorComparator)
-        suppressBroadcast = false
-        logDiagnostics("Applied external notch experience snapshot from PID \(sourcePID) (count: \(payloads.count))")
     }
 
     private func ensureWebContentSupport(for descriptor: AtollNotchExperienceDescriptor) throws {

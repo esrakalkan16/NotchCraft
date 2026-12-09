@@ -28,11 +28,9 @@ import Foundation
 private let availableDirectories = FileManager
     .default
     .urls(for: .documentDirectory, in: .userDomainMask)
-let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
 let bundleIdentifier = Bundle.main.bundleIdentifier!
 let appVersion = "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))"
 
-let temporaryDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
 let spacing: CGFloat = 16
 
 struct CustomVisualizer: Codable, Hashable, Equatable, Defaults.Serializable {
@@ -56,9 +54,7 @@ struct CustomAppIcon: Codable, Hashable, Equatable, Defaults.Serializable, Ident
     }
 
     static let iconDirectory: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = base.appendingPathComponent("DynamicIsland", isDirectory: true)
-            .appendingPathComponent("AppIcons", isDirectory: true)
+        let dir = AppStoragePaths.applicationSupport.appendingPathComponent("AppIcons", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()
@@ -802,8 +798,7 @@ struct NoteItem: Codable, Identifiable, Defaults.Serializable, Hashable {
     
     // Directory for storing note image files
     static let noteImageDataDirectory: URL = {
-        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        let notesDir = documentsPath.appendingPathComponent("NoteImages")
+        let notesDir = AppStoragePaths.applicationSupport.appendingPathComponent("NoteImages", isDirectory: true)
         try? FileManager.default.createDirectory(at: notesDir, withIntermediateDirectories: true)
         return notesDir
     }()
@@ -1166,7 +1161,7 @@ extension Defaults.Keys {
     static let localModelEndpoint = Key<String>("localModelEndpoint", default: "http://localhost:11434")
 
     // MARK: Third-Party Extensions
-    static let enableThirdPartyExtensions = Key<Bool>("enableThirdPartyExtensions", default: true)
+    static let enableThirdPartyExtensions = Key<Bool>("enableThirdPartyExtensions", default: false)
     static let enableExtensionLiveActivities = Key<Bool>("enableExtensionLiveActivities", default: true)
     static let enableExtensionLockScreenWidgets = Key<Bool>("enableExtensionLockScreenWidgets", default: true)
     static let enableExtensionNotchExperiences = Key<Bool>("enableExtensionNotchExperiences", default: true)
@@ -1281,7 +1276,6 @@ extension Defaults.Keys {
     static let showCapsLockLabel = Key<Bool>("showCapsLockLabel", default: false)
     
     // MARK: ImageService
-    static let didClearLegacyURLCacheV1 = Key<Bool>("didClearLegacyURLCacheV1", default: false)
     
     // MARK: Minimalistic UI Mode
     static let enableMinimalisticUI = Key<Bool>("enableMinimalisticUI", default: false)

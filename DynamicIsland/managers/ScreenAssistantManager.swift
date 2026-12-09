@@ -128,8 +128,7 @@ class ScreenAssistantManager: NSObject, ObservableObject {
     
     // Directory for storing audio recordings
     static let audioDataDirectory: URL = {
-        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        let audioDir = documentsPath.appendingPathComponent("ScreenAssistantAudio")
+        let audioDir = AppStoragePaths.applicationSupport.appendingPathComponent("ScreenAssistantAudio", isDirectory: true)
         
         // Create directory if it doesn't exist
         try? FileManager.default.createDirectory(at: audioDir, withIntermediateDirectories: true)
@@ -139,8 +138,7 @@ class ScreenAssistantManager: NSObject, ObservableObject {
     
     // Directory for storing screenshots
     static let screenshotDataDirectory: URL = {
-        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        let screenshotDir = documentsPath.appendingPathComponent("ScreenAssistantScreenshots")
+        let screenshotDir = AppStoragePaths.applicationSupport.appendingPathComponent("ScreenAssistantScreenshots", isDirectory: true)
         
         // Create directory if it doesn't exist
         try? FileManager.default.createDirectory(at: screenshotDir, withIntermediateDirectories: true)

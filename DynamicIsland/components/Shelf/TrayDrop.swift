@@ -68,24 +68,19 @@ class TrayDrop: ObservableObject {
     }
 
     private func delete(item: DropItem) {
-        var inEdit = items
+        let url = item.storageURL
+        let folder = url.deletingLastPathComponent()
+        let resolvedFolder = folder.resolvingSymlinksInPath()
+        let storageDirectory = DropItem.storageDirectory.resolvingSymlinksInPath()
 
-        var url = item.storageURL
-        try? FileManager.default.removeItem(at: url)
-
-        do {
-            // loops up to the main directory
-            url = url.deletingLastPathComponent()
-            while url.lastPathComponent != DropItem.mainDir, url != documentsDirectory {
-                let contents = try FileManager.default.contentsOfDirectory(atPath: url.path)
-                guard contents.isEmpty else { break }
-                try FileManager.default.removeItem(at: url)
-                url = url.deletingLastPathComponent()
+        if resolvedFolder.deletingLastPathComponent().pathComponents == storageDirectory.pathComponents {
+            try? FileManager.default.removeItem(at: url)
+            if let contents = try? FileManager.default.contentsOfDirectory(atPath: folder.path), contents.isEmpty {
+                try? FileManager.default.removeItem(at: folder)
             }
-        } catch {}
+        }
 
-        inEdit.remove(item)
-        items = inEdit
+        items.remove(item)
     }
 
     func removeAll() {

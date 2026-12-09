@@ -32,6 +32,7 @@ enum TempFileType {
 
 class TemporaryFileStorageService {
     static let shared = TemporaryFileStorageService()
+    private let storageDirectory = AppStoragePaths.temporary.appendingPathComponent("Shelf", isDirectory: true)
     
     // MARK: - Public Interface
     
@@ -44,14 +45,14 @@ class TemporaryFileStorageService {
     }
     
     func removeTemporaryFileIfNeeded(at url: URL) {
-        let tempDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
-
-        guard url.path.hasPrefix(tempDirectory.path) else {
+        let folderURL = url.deletingLastPathComponent()
+        let resolvedRoot = storageDirectory.resolvingSymlinksInPath().pathComponents
+        let resolvedFolder = folderURL.resolvingSymlinksInPath().pathComponents
+        guard url.isFileURL,
+              resolvedFolder.dropLast().elementsEqual(resolvedRoot) else {
             print("Attempted to remove temporary file outside temp directory: \(url.path)")
             return
         }
-
-        let folderURL = url.deletingLastPathComponent()
 
         do {
             try FileManager.default.removeItem(at: url)
@@ -73,13 +74,14 @@ class TemporaryFileStorageService {
     // MARK: - Private Implementation
     
     private func createTempFile(for type: TempFileType) -> URL? {
-        let tempDir = URL(fileURLWithPath: NSTemporaryDirectory())
         let uuid = UUID().uuidString
         
         switch type {
         case .data(let data, let suggestedName):
-            let filename = suggestedName ?? ".dat"
-            let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
+            let name = (suggestedName ?? ".dat") as NSString
+            let filename = name.lastPathComponent
+            guard !filename.isEmpty, filename != "/", filename != ".", filename != ".." else { return nil }
+            let dirURL = storageDirectory.appendingPathComponent(uuid, isDirectory: true)
             let fileURL = dirURL.appendingPathComponent(filename)
             
             do {
@@ -93,7 +95,7 @@ class TemporaryFileStorageService {
             
         case .text(let string):
             let filename = "\(uuid).txt"
-            let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
+            let dirURL = storageDirectory.appendingPathComponent(uuid, isDirectory: true)
             let fileURL = dirURL.appendingPathComponent(filename)
             
             guard let data = string.data(using: .utf8) else {
@@ -112,7 +114,7 @@ class TemporaryFileStorageService {
             
         case .url(let url):
             let filename = "\(url.host ?? uuid).webloc"
-            let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
+            let dirURL = storageDirectory.appendingPathComponent(uuid, isDirectory: true)
             let fileURL = dirURL.appendingPathComponent(filename)
             
             let weblocContent = createWeblocContent(for: url)
@@ -142,9 +144,8 @@ class TemporaryFileStorageService {
         }
     }
     func createZip(from urls: [URL], suggestedName: String? = nil) async -> URL? {
-        let tempDir = URL(fileURLWithPath: NSTemporaryDirectory())
         let uuid = UUID().uuidString
-        let workingDir = tempDir.appendingPathComponent("zip_\(uuid)", isDirectory: true)
+        let workingDir = storageDirectory.appendingPathComponent("zip_\(uuid)", isDirectory: true)
 
         do {
             try FileManager.default.createDirectory(at: workingDir, withIntermediateDirectories: true)
