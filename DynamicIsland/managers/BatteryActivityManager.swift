@@ -25,19 +25,14 @@ import IOKit.ps
 
 /// Manages and monitors battery status changes on the device
 /// - Note: This class uses the IOKit framework to monitor battery status
-class BatteryActivityManager {
+final class BatteryActivityManager {
 
     static let shared = BatteryActivityManager()
 
-    var onBatteryLevelChange: ((Float) -> Void)?
-    var onMaxCapacityChange: ((Float) -> Void)?
-    var onPowerModeChange: ((Bool) -> Void)?
-    var onPowerSourceChange: ((Bool) -> Void)?
-    var onChargingChange: ((Bool) -> Void)?
-    var onTimeToFullChargeChange: ((Int) -> Void)?
-
+    private var onEvent: ((BatteryEvent) -> Void)?
     private var batterySource: CFRunLoopSource?
-    private var observers: [(BatteryEvent) -> Void] = []
+    private var lowPowerObserver: NSObjectProtocol?
+    private var monitoringSession: UUID?
     private var previousBatteryInfo: BatteryInfo?
     private var notificationQueue: [BatteryEvent] = []
     private var isProcessingNotifications = false
@@ -49,7 +44,6 @@ class BatteryActivityManager {
         case isChargingChanged(isCharging: Bool)
         case timeToFullChargeChanged(time: Int)
         case maxCapacityChanged(capacity: Float)
-        case error(description: String)
     }
 
     enum BatteryError: Error {
@@ -67,45 +61,62 @@ class BatteryActivityManager {
         timeToFullCharge: 0
     )
 
-    private init() {
-        startMonitoring()
-        setupLowPowerModeObserver()
-    }
-    
-    /// Setup observer for low power mode changes
-    private func setupLowPowerModeObserver() {
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(lowPowerModeChanged),
-            name: NSNotification.Name.NSProcessInfoPowerStateDidChange,
-            object: nil
-        )
-    }
+    private init() {}
 
-    /// Called when low power mode is enabled or disabled
-    @objc private func lowPowerModeChanged() {
-        notifyBatteryChanges()
-    }
-    
-    /// Starts monitoring battery changes
-    private func startMonitoring() {
+    /// Registers both sources on the main thread and returns a snapshot without emitting events.
+    func startMonitoring(onEvent: @escaping (BatteryEvent) -> Void) -> BatteryInfo? {
+        precondition(Thread.isMainThread)
+        guard monitoringSession == nil else { return nil }
+
         guard let powerSource = IOPSNotificationCreateRunLoopSource({ context in
-            guard let context = context else { return }
+            guard let context else { return }
             let manager = Unmanaged<BatteryActivityManager>.fromOpaque(context).takeUnretainedValue()
             manager.notifyBatteryChanges()
         }, Unmanaged.passUnretained(self).toOpaque())?.takeRetainedValue() else {
-            return
+            Logger.log("Failed to create the battery activity run loop source", category: .error)
+            return nil
         }
+
+        let session = UUID()
+        self.onEvent = onEvent
+        monitoringSession = session
         batterySource = powerSource
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), powerSource, .defaultMode)
+        CFRunLoopAddSource(CFRunLoopGetMain(), powerSource, .defaultMode)
+
+        lowPowerObserver = NotificationCenter.default.addObserver(
+            forName: .NSProcessInfoPowerStateDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self, self.monitoringSession == session else { return }
+            self.notifyBatteryChanges()
+        }
+        let snapshot = currentBatteryInfo()
+        previousBatteryInfo = snapshot
+        Logger.log("Started battery activity monitoring", category: .lifecycle)
+        return snapshot
     }
 
-    /// Stops monitoring battery changes
-    private func stopMonitoring() {
+    func stopMonitoring() {
+        precondition(Thread.isMainThread)
+        guard monitoringSession != nil else { return }
+
+        monitoringSession = nil
         if let powerSource = batterySource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), powerSource, .defaultMode)
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), powerSource, .defaultMode)
+            CFRunLoopSourceInvalidate(powerSource)
             batterySource = nil
         }
+        if let observer = lowPowerObserver {
+            NotificationCenter.default.removeObserver(observer)
+            lowPowerObserver = nil
+        }
+
+        onEvent = nil
+        previousBatteryInfo = nil
+        notificationQueue.removeAll()
+        isProcessingNotifications = false
+        Logger.log("Stopped battery activity monitoring", category: .lifecycle)
     }
 
     /// Checks for changes in a property and notifies observers
@@ -122,69 +133,45 @@ class BatteryActivityManager {
     /// Notifies the observers of battery changes
     /// Checks for changes in battery status and notifies observers
     private func notifyBatteryChanges() {
-        let batteryInfo = getBatteryInfo()
-        
-        // Check for changes
-        if let previousInfo = previousBatteryInfo {
-            // Usar la función auxiliar para cada propiedad
-            checkAndNotify(
-                previous: previousInfo.isPluggedIn,
-                current: batteryInfo.isPluggedIn,
-                eventGenerator: { .powerSourceChanged(isPluggedIn: $0) }
-            )
-            
-            checkAndNotify(
-                previous: previousInfo.currentCapacity,
-                current: batteryInfo.currentCapacity,
-                eventGenerator: { .batteryLevelChanged(level: $0) }
-            )
-            
-            checkAndNotify(
-                previous: previousInfo.isCharging,
-                current: batteryInfo.isCharging,
-                eventGenerator: { .isChargingChanged(isCharging: $0) }
-            )
-            
-            checkAndNotify(
-                previous: previousInfo.isInLowPowerMode,
-                current: batteryInfo.isInLowPowerMode,
-                eventGenerator: { .lowPowerModeChanged(isEnabled: $0) }
-            )
-            
-            checkAndNotify(
-                previous: previousInfo.timeToFullCharge,
-                current: batteryInfo.timeToFullCharge,
-                eventGenerator: { .timeToFullChargeChanged(time: $0) }
-            )
-            
-            checkAndNotify(
-                previous: previousInfo.maxCapacity,
-                current: batteryInfo.maxCapacity,
-                eventGenerator: { .maxCapacityChanged(capacity: $0) }
-            )
-        } else {
-            // First time notification
-            enqueueNotification(.powerSourceChanged(isPluggedIn: batteryInfo.isPluggedIn))
-            enqueueNotification(.batteryLevelChanged(level: batteryInfo.currentCapacity))
-            enqueueNotification(.isChargingChanged(isCharging: batteryInfo.isCharging))
-            enqueueNotification(.lowPowerModeChanged(isEnabled: batteryInfo.isInLowPowerMode))
-            enqueueNotification(.timeToFullChargeChanged(time: batteryInfo.timeToFullCharge))
-            enqueueNotification(.maxCapacityChanged(capacity: batteryInfo.maxCapacity))
-        }
-
-        // Update previous battery info
+        guard monitoringSession != nil, let previousInfo = previousBatteryInfo else { return }
+        let batteryInfo = currentBatteryInfo()
         previousBatteryInfo = batteryInfo
 
-        // Trigger optional callbacks
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.onBatteryLevelChange?(batteryInfo.currentCapacity)
-            self.onPowerSourceChange?(batteryInfo.isPluggedIn)
-            self.onChargingChange?(batteryInfo.isCharging)
-            self.onPowerModeChange?(batteryInfo.isInLowPowerMode)
-            self.onTimeToFullChargeChange?(batteryInfo.timeToFullCharge)
-            self.onMaxCapacityChange?(batteryInfo.maxCapacity)
-        }
+        checkAndNotify(
+            previous: previousInfo.isPluggedIn,
+            current: batteryInfo.isPluggedIn,
+            eventGenerator: { .powerSourceChanged(isPluggedIn: $0) }
+        )
+
+        checkAndNotify(
+            previous: previousInfo.currentCapacity,
+            current: batteryInfo.currentCapacity,
+            eventGenerator: { .batteryLevelChanged(level: $0) }
+        )
+
+        checkAndNotify(
+            previous: previousInfo.isCharging,
+            current: batteryInfo.isCharging,
+            eventGenerator: { .isChargingChanged(isCharging: $0) }
+        )
+
+        checkAndNotify(
+            previous: previousInfo.isInLowPowerMode,
+            current: batteryInfo.isInLowPowerMode,
+            eventGenerator: { .lowPowerModeChanged(isEnabled: $0) }
+        )
+
+        checkAndNotify(
+            previous: previousInfo.timeToFullCharge,
+            current: batteryInfo.timeToFullCharge,
+            eventGenerator: { .timeToFullChargeChanged(time: $0) }
+        )
+
+        checkAndNotify(
+            previous: previousInfo.maxCapacity,
+            current: batteryInfo.maxCapacity,
+            eventGenerator: { .maxCapacityChanged(capacity: $0) }
+        )
     }
 
     /// Enqueues a notification to be processed
@@ -194,46 +181,24 @@ class BatteryActivityManager {
         processNextNotification()
     }
     
-    /// Processes the next notification in the queue
-    /// If there are no more notifications, the queue is cleared
-    /// and the processing flag is set to false
+    /// Processes one queued event at a time while its monitoring session remains active.
     private func processNextNotification() {
-        guard !isProcessingNotifications, !notificationQueue.isEmpty else { return }
+        guard let session = monitoringSession, !isProcessingNotifications, !notificationQueue.isEmpty else { return }
         isProcessingNotifications = true
-        
+
         let event = notificationQueue.removeFirst()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            guard let self = self else { return }
-            self.notifyObservers(event: event)
+            guard let self, self.monitoringSession == session else { return }
+            self.onEvent?(event)
+            guard self.monitoringSession == session else { return }
             self.isProcessingNotifications = false
-            
-            // Check if there are more items in the queue
-            if !self.notificationQueue.isEmpty {
-                self.processNextNotification()
-            }
+            self.processNextNotification()
         }
-    }
-    
-    /// Initializes the battery information when the manager starts
-    /// - Returns: Current battery information
-    func initializeBatteryInfo() -> BatteryInfo {
-        previousBatteryInfo = getBatteryInfo()
-        guard let batteryInfo = previousBatteryInfo else {
-            return BatteryInfo(
-                isPluggedIn: false,
-                isCharging: false,
-                currentCapacity: 0,
-                maxCapacity: 0,
-                isInLowPowerMode: false,
-                timeToFullCharge: 0
-            )
-        }
-        return batteryInfo
     }
 
     /// Get the current battery information
     /// - Returns: The current battery information
-    private func getBatteryInfo() -> BatteryInfo {
+    func currentBatteryInfo() -> BatteryInfo {
         do {
             // Get power source information
             guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else {
@@ -300,43 +265,12 @@ class BatteryActivityManager {
         }
     }
     
-    /// Adds an observer to listen to battery changes
-    /// - Parameter observer: The observer closure to be called on battery events
-    /// - Returns: The ID of the observer for later removal
-    func addObserver(_ observer: @escaping (BatteryEvent) -> Void) -> Int {
-        observers.append(observer)
-        return observers.count - 1
-    }
-
-    /// Removes an observer by its ID
-    /// - Parameter id: The ID of the observer to be removed
-    func removeObserver(byId id: Int) {
-        guard id >= 0 && id < observers.count else { return }
-        observers.remove(at: id)
-    }
-    
-    /// Notifies all observers of a battery event
-    /// - Parameter event: The battery event to notify
-    private func notifyObservers(event: BatteryEvent) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            for observer in self.observers {
-                observer(event)
-            }
-        }
-    }
-    
     /// Determines if the device has a battery
     /// - Returns: True if the computer has a battery, false otherwhise
     func hasBattery() -> Bool {
         guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return false }
         guard let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef] else { return false }
         return !sources.isEmpty
-    }
-    
-    deinit {
-        stopMonitoring()
-        NotificationCenter.default.removeObserver(self)
     }
     
 }

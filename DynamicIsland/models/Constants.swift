@@ -995,7 +995,8 @@ extension Defaults.Keys {
     static let selectedCalendarApp = Key<ThirdPartyCalendarApp>("selectedCalendarApp", default: .fantastical)
     static let fantasticalDefaultView = Key<FantasticalViewStyle>("fantasticalDefaultView", default: .mini)
     
-        // MARK: Battery
+    // MARK: Battery
+    static let enableBatteryActivityMonitoring = Key<Bool>("enableBatteryActivityMonitoring", default: true)
     static let showPowerStatusNotifications = Key<Bool>("showPowerStatusNotifications", default: true)
     static let showBatteryIndicator = Key<Bool>("showBatteryIndicator", default: BatteryActivityManager.shared.hasBattery())
     static let showBatteryPercentage = Key<Bool>("showBatteryPercentage", default: true)

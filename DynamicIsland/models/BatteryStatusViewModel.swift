@@ -23,7 +23,6 @@
 import Cocoa
 import Defaults
 import Foundation
-import IOKit.ps
 import SwiftUI
 
 enum BatteryTemporaryHUDKind: Equatable {
@@ -35,9 +34,6 @@ enum BatteryTemporaryHUDKind: Equatable {
 /// A view model that manages and monitors the battery status of the device
 class BatteryStatusViewModel: ObservableObject {
 
-    private var wasCharging: Bool = false
-    private var powerSourceChangedCallback: IOPowerSourceCallbackType?
-    private var runLoopSource: Unmanaged<CFRunLoopSource>?
     var animations: DynamicIslandAnimations = DynamicIslandAnimations()
     private let lowBatteryAlertSoundPlayer = AudioPlayer()
 
@@ -58,28 +54,22 @@ class BatteryStatusViewModel: ObservableObject {
     @Published private(set) var activeTemporaryHUDLowPowerModeOverride: Bool?
 
     private let managerBattery = BatteryActivityManager.shared
-    private var managerBatteryId: Int?
 
     static let shared = BatteryStatusViewModel()
 
-    /// Initializes the view model with a given BoringViewModel instance
-    /// - Parameter vm: The BoringViewModel instance
     private init() {
-        setupPowerStatus()
-        setupMonitor()
+        updateBatteryInfo(managerBattery.currentBatteryInfo())
     }
 
-    /// Sets up the initial power status by fetching battery information
-    private func setupPowerStatus() {
-        let batteryInfo = managerBattery.initializeBatteryInfo()
-        updateBatteryInfo(batteryInfo)
-    }
-
-    /// Sets up the monitor to observe battery events
-    private func setupMonitor() {
-        managerBatteryId = managerBattery.addObserver { [weak self] event in
-            guard let self = self else { return }
-            self.handleBatteryEvent(event)
+    func setMonitoringEnabled(_ enabled: Bool) {
+        if enabled {
+            if let snapshot = managerBattery.startMonitoring(onEvent: { [weak self] event in
+                self?.handleBatteryEvent(event)
+            }) {
+                updateBatteryInfo(snapshot)
+            }
+        } else {
+            managerBattery.stopMonitoring()
         }
     }
 
@@ -141,24 +131,19 @@ class BatteryStatusViewModel: ObservableObject {
             withAnimation {
                 self.maxCapacity = capacity
             }
-
-        case .error(let description):
-            print("⚠️ Error: \(description)")
         }
     }
 
     /// Updates the battery information with the given BatteryInfo instance
     /// - Parameter batteryInfo: The BatteryInfo instance containing the battery data
     private func updateBatteryInfo(_ batteryInfo: BatteryInfo) {
-        withAnimation {
-            self.levelBattery = batteryInfo.currentCapacity
-            self.isPluggedIn = batteryInfo.isPluggedIn
-            self.isCharging = batteryInfo.isCharging
-            self.isInLowPowerMode = batteryInfo.isInLowPowerMode
-            self.timeToFullCharge = batteryInfo.timeToFullCharge
-            self.maxCapacity = batteryInfo.maxCapacity
-            self.statusText = batteryInfo.isPluggedIn ? String(localized: "Plugged In") : String(localized: "Unplugged")
-        }
+        self.levelBattery = batteryInfo.currentCapacity
+        self.isPluggedIn = batteryInfo.isPluggedIn
+        self.isCharging = batteryInfo.isCharging
+        self.isInLowPowerMode = batteryInfo.isInLowPowerMode
+        self.timeToFullCharge = batteryInfo.timeToFullCharge
+        self.maxCapacity = batteryInfo.maxCapacity
+        self.statusText = batteryInfo.isPluggedIn ? String(localized: "Plugged In") : String(localized: "Unplugged")
     }
 
     private func presentTemporaryBatteryHUDIfNeeded(kind: BatteryTemporaryHUDKind) {
@@ -288,13 +273,6 @@ class BatteryStatusViewModel: ObservableObject {
 
     private func playLowBatteryAlertSound() {
         lowBatteryAlertSoundPlayer.play(fileName: "lowbattery", fileExtension: "mp3")
-    }
-
-    deinit {
-        print("🔌 Cleaning up battery monitoring...")
-        if let managerBatteryId: Int = managerBatteryId {
-            managerBattery.removeObserver(byId: managerBatteryId)
-        }
     }
 
 }

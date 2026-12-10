@@ -719,6 +719,7 @@ struct SettingsView: View {
             SettingsSearchEntry(tab: .liveActivities, title: "Enable reminder live activity", keywords: ["reminder", "live activity"], highlightID: SettingsTab.liveActivities.highlightID(for: "Enable reminder live activity")),
 
             // Battery (Charge)
+            SettingsSearchEntry(tab: .battery, title: String(localized: "Monitor battery activity"), keywords: ["battery monitoring", "power", "charge"], highlightID: SettingsTab.battery.highlightID(for: "Monitor battery activity")),
             SettingsSearchEntry(tab: .battery, title: "Show battery indicator", keywords: ["battery hud", "charge"], highlightID: SettingsTab.battery.highlightID(for: "Show battery indicator")),
             SettingsSearchEntry(tab: .battery, title: "Show battery percentage", keywords: ["battery percent"], highlightID: SettingsTab.battery.highlightID(for: "Show battery percentage")),
             SettingsSearchEntry(tab: .battery, title: "Show power status notifications", keywords: ["notifications", "power"], highlightID: SettingsTab.battery.highlightID(for: "Show power status notifications")),
@@ -1385,6 +1386,10 @@ struct Charge: View {
         Form {
             if BatteryActivityManager.shared.hasBattery() {
                 Section {
+                    Defaults.Toggle(key: .enableBatteryActivityMonitoring) {
+                        Text("Monitor battery activity")
+                    }
+                    .settingsHighlight(id: highlightID("Monitor battery activity"))
                     Defaults.Toggle(key: .showBatteryIndicator) {
                         Text("Show battery indicator")
                     }

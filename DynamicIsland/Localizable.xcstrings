@@ -39579,6 +39579,16 @@
         }
       }
     },
+    "Monitor battery activity" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pil etkinliğini izle"
+          }
+        }
+      }
+    },
     "Monitor clipboard changes and keep a history of recent copies. Use Cmd+Shift+V to quickly access clipboard history." : {
       "localizations" : {
         "ko" : {

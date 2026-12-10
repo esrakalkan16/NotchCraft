@@ -102,6 +102,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var previousScreens: [NSScreen]?
     private var onboardingWindowController: NSWindowController?
     private var cancellables = Set<AnyCancellable>()
+    private var batteryMonitoringPreference: AnyCancellable?
     private var windowsHiddenForLock = false
     private var optionalShortcutHandlersRegistered = false
     private weak var focusWithoutDevToolsMenuItem: NSMenuItem?
@@ -218,6 +219,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationWillTerminate(_ notification: Notification) {
+        batteryMonitoringPreference?.cancel()
+        BatteryActivityManager.shared.stopMonitoring()
+
         // Cancel any pending window size updates
         windowSizeUpdateWorkItem?.cancel()
         NotificationCenter.default.removeObserver(self)
@@ -541,6 +545,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if Defaults[.enableThirdPartyExtensions] {
             Defaults[.enableThirdPartyExtensions] = false
         }
+
+        batteryMonitoringPreference = Defaults.publisher(.enableBatteryActivityMonitoring, options: [])
+            .receive(on: DispatchQueue.main)
+            .sink { change in
+                BatteryStatusViewModel.shared.setMonitoringEnabled(change.newValue)
+            }
+        BatteryStatusViewModel.shared.setMonitoringEnabled(Defaults[.enableBatteryActivityMonitoring])
 
         LockScreenLiveActivityWindowManager.shared.configure(viewModel: vm)
         LockScreenManager.shared.configure(viewModel: vm)
