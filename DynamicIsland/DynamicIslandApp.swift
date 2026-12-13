@@ -34,6 +34,7 @@ struct DynamicNotchApp: App {
             Button("Settings") {
                 SettingsWindowController.shared.showWindow()
             }
+            ProfileMenu()
             Divider()
             Button("Restart NotchCraft") {
                 guard let bundleIdentifier = Bundle.main.bundleIdentifier else { return }
