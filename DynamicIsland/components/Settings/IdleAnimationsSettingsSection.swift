@@ -33,6 +33,9 @@ struct IdleAnimationsSettingsSection: View {
     @Default(.customIdleAnimations) var customIdleAnimations
     @Default(.selectedIdleAnimation) var selectedIdleAnimation
     @Default(.showNotHumanFace) var showNotHumanFace
+    @Default(.idleAnimationWhenCharging) var idleAnimationWhenCharging
+    @Default(.idleAnimationWhenLowBattery) var idleAnimationWhenLowBattery
+    @Default(.idleAnimationAtNight) var idleAnimationAtNight
     
     @State private var showingFilePicker = false
     @State private var showingURLSheet = false
@@ -49,6 +52,15 @@ struct IdleAnimationsSettingsSection: View {
     @State private var editorIsRemote = false
     @State private var editedAnimation: CustomIdleAnimation?
     @State private var editingExistingAnimation: CustomIdleAnimation?
+    
+    private func reactionPicker(_ title: LocalizedStringKey, selection: Binding<CustomIdleAnimation?>) -> some View {
+        Picker(title, selection: selection) {
+            Text("Same as default").tag(CustomIdleAnimation?.none)
+            ForEach(customIdleAnimations) { animation in
+                Text(animation.name).tag(CustomIdleAnimation?.some(animation))
+            }
+        }
+    }
     
     var body: some View {
         Section {
@@ -111,6 +123,15 @@ struct IdleAnimationsSettingsSection: View {
                     .padding(.horizontal, 4)
                 }
                 .frame(height: 140)
+                
+                Text("Reactions")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                if BatteryActivityManager.shared.hasBattery() {
+                    reactionPicker("While charging", selection: $idleAnimationWhenCharging)
+                    reactionPicker("On low battery", selection: $idleAnimationWhenLowBattery)
+                }
+                reactionPicker("At night", selection: $idleAnimationAtNight)
             } else {
                 Text("Enable \"Idle Animation\" to customize animations")
                     .font(.caption)
