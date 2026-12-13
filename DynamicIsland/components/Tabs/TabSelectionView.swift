@@ -166,6 +166,12 @@ struct TabSelectionView: View {
         .onAppear {
             ensureValidSelection(with: tabs)
         }
+        .onChange(of: notchHiddenTabs) { _, _ in
+            ensureValidSelection(with: tabs)
+        }
+        .onChange(of: notchTabOrder) { _, _ in
+            ensureValidSelection(with: tabs)
+        }
     }
 
     private var extensionTabsEnabled: Bool {
