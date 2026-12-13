@@ -31,10 +31,11 @@ struct IdleAnimationView: View {
     @Default(.lowBatteryHUDThreshold) var lowBatteryThreshold
     @Default(.enableBatteryActivityMonitoring) var batteryMonitoringEnabled
     @ObservedObject private var batteryModel = BatteryStatusViewModel.shared
+    private let deviceHasBattery = BatteryActivityManager.shared.hasBattery()
     
     private func effectiveAnimation(at date: Date) -> CustomIdleAnimation? {
         // When monitoring is disabled the battery values may be stale, so treat it as "no battery".
-        let hasBattery = batteryMonitoringEnabled && BatteryActivityManager.shared.hasBattery()
+        let hasBattery = batteryMonitoringEnabled && deviceHasBattery
         let mood = CharacterReactions.mood(
             isPluggedIn: batteryModel.isPluggedIn,
             batteryLevel: batteryModel.levelBattery,

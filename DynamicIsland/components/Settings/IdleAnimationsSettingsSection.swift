@@ -36,6 +36,7 @@ struct IdleAnimationsSettingsSection: View {
     @Default(.idleAnimationWhenCharging) var idleAnimationWhenCharging
     @Default(.idleAnimationWhenLowBattery) var idleAnimationWhenLowBattery
     @Default(.idleAnimationAtNight) var idleAnimationAtNight
+    private let deviceHasBattery = BatteryActivityManager.shared.hasBattery()
     
     @State private var showingFilePicker = false
     @State private var showingURLSheet = false
@@ -54,10 +55,22 @@ struct IdleAnimationsSettingsSection: View {
     @State private var editingExistingAnimation: CustomIdleAnimation?
     
     private func reactionPicker(_ title: LocalizedStringKey, selection: Binding<CustomIdleAnimation?>) -> some View {
-        Picker(title, selection: selection) {
-            Text("Same as default").tag(CustomIdleAnimation?.none)
+        let idBinding = Binding<UUID?>(
+            get: {
+                guard let id = selection.wrappedValue?.id,
+                      customIdleAnimations.contains(where: { $0.id == id }) else { return nil }
+                return id
+            },
+            set: { newID in
+                selection.wrappedValue = newID.flatMap { id in
+                    customIdleAnimations.first(where: { $0.id == id })
+                }
+            }
+        )
+        return Picker(title, selection: idBinding) {
+            Text("Same as default").tag(nil as UUID?)
             ForEach(customIdleAnimations) { animation in
-                Text(animation.name).tag(CustomIdleAnimation?.some(animation))
+                Text(animation.name).tag(Optional(animation.id))
             }
         }
     }
@@ -127,7 +140,7 @@ struct IdleAnimationsSettingsSection: View {
                 Text("Reactions")
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                if BatteryActivityManager.shared.hasBattery() {
+                if deviceHasBattery {
                     reactionPicker("While charging", selection: $idleAnimationWhenCharging)
                     reactionPicker("On low battery", selection: $idleAnimationWhenLowBattery)
                 }

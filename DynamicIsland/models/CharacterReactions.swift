@@ -60,8 +60,9 @@ enum CharacterReactions {
         case .lowBattery: candidate = lowBattery
         case .night: candidate = night
         }
-        guard let candidate, available.contains(where: { $0.id == candidate.id }) else { return base }
-        return candidate
+        // Look up the live element by id so edited animations don't leave stale copies.
+        guard let cand = candidate, let live = available.first(where: { $0.id == cand.id }) else { return base }
+        return live
     }
 
     #if DEBUG
@@ -88,6 +89,9 @@ enum CharacterReactions {
         let avail = [a, b]
         assert(resolve(mood: .normal, base: a, charging: b, lowBattery: b, night: b, available: avail) == a)
         assert(resolve(mood: .charging, base: a, charging: b, lowBattery: nil, night: nil, available: avail) == b)
+        var staleB = b
+        staleB.name = "B-old"
+        assert(resolve(mood: .charging, base: a, charging: staleB, lowBattery: nil, night: nil, available: avail)?.name == "B")
         assert(resolve(mood: .lowBattery, base: a, charging: b, lowBattery: nil, night: nil, available: avail) == a)
         assert(resolve(mood: .night, base: a, charging: nil, lowBattery: nil, night: gone, available: avail) == a)
         assert(resolve(mood: .night, base: nil, charging: nil, lowBattery: nil, night: gone, available: avail) == nil)
