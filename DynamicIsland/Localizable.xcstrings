@@ -273,6 +273,16 @@
         }
       }
     },
+    "\"%@\" will be removed. Your current settings stay unchanged." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" kaldırılacak. Mevcut ayarların değişmeyecek."
+          }
+        }
+      }
+    },
     "-%@" : {
       "comment" : "A label displaying the duration of the current song. The argument is the duration of the song in seconds.",
       "extractionState" : "stale",
@@ -318,6 +328,296 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "-%@"
+          }
+        }
+      }
+    },
+    "Active profile" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etkin profil"
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygula"
+          }
+        }
+      }
+    },
+    "At night" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geceleri"
+          }
+        }
+      }
+    },
+    "Delete profile?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil silinsin mi?"
+          }
+        }
+      }
+    },
+    "Delete…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sil…"
+          }
+        }
+      }
+    },
+    "Drag tabs to change their order in the notch. Hidden tabs stay off even when their feature is enabled. At least one tab always stays visible." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekmelerin notch üzerindeki sırasını değiştirmek için sürükle. Gizli sekmeler, özellikleri açık olsa bile gösterilmez. En az bir sekme her zaman görünür kalır."
+          }
+        }
+      }
+    },
+    "Hide tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekmeyi gizle"
+          }
+        }
+      }
+    },
+    "Home" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Sayfa"
+          }
+        }
+      }
+    },
+    "No profiles" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil yok"
+          }
+        }
+      }
+    },
+    "No profiles yet. Save your current settings as a profile to switch between setups quickly." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz profil yok. Kurulumlar arasında hızlıca geçmek için mevcut ayarlarını profil olarak kaydet."
+          }
+        }
+      }
+    },
+    "Notch tab order" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notch sekme sırası"
+          }
+        }
+      }
+    },
+    "On low battery" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pil düşükken"
+          }
+        }
+      }
+    },
+    "Profile" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil"
+          }
+        }
+      }
+    },
+    "Profile name" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil adı"
+          }
+        }
+      }
+    },
+    "Profiles" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiller"
+          }
+        }
+      }
+    },
+    "Profiles store your tab layout, idle animations and feature toggles. You can also switch profiles from the menu bar." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiller sekme düzenini, boşta animasyonlarını ve özellik anahtarlarını saklar. Profilleri menü çubuğundan da değiştirebilirsin."
+          }
+        }
+      }
+    },
+    "Reactions" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tepkiler"
+          }
+        }
+      }
+    },
+    "Rename" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden adlandır"
+          }
+        }
+      }
+    },
+    "Rename Profile" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili yeniden adlandır"
+          }
+        }
+      }
+    },
+    "Rename…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden adlandır…"
+          }
+        }
+      }
+    },
+    "Reset order" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sırayı sıfırla"
+          }
+        }
+      }
+    },
+    "Same as default" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılanla aynı"
+          }
+        }
+      }
+    },
+    "Save current as profile…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mevcut ayarları profil olarak kaydet…"
+          }
+        }
+      }
+    },
+    "Save Profile" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili kaydet"
+          }
+        }
+      }
+    },
+    "Show tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekmeyi göster"
+          }
+        }
+      }
+    },
+    "Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekmeler"
+          }
+        }
+      }
+    },
+    "The current tab layout, idle animations and feature toggles will be saved." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mevcut sekme düzeni, boşta animasyonları ve özellik anahtarları kaydedilecek."
+          }
+        }
+      }
+    },
+    "Update with current settings" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mevcut ayarlarla güncelle"
+          }
+        }
+      }
+    },
+    "While charging" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj olurken"
           }
         }
       }
@@ -60933,7 +61233,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "terminali"
+            "value" : "Terminal"
           }
         },
         "zh-Hans" : {
