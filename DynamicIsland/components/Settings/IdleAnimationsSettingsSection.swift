@@ -33,6 +33,10 @@ struct IdleAnimationsSettingsSection: View {
     @Default(.customIdleAnimations) var customIdleAnimations
     @Default(.selectedIdleAnimation) var selectedIdleAnimation
     @Default(.showNotHumanFace) var showNotHumanFace
+    @Default(.idleAnimationWhenCharging) var idleAnimationWhenCharging
+    @Default(.idleAnimationWhenLowBattery) var idleAnimationWhenLowBattery
+    @Default(.idleAnimationAtNight) var idleAnimationAtNight
+    private let deviceHasBattery = BatteryActivityManager.shared.hasBattery()
     
     @State private var showingFilePicker = false
     @State private var showingURLSheet = false
@@ -49,6 +53,27 @@ struct IdleAnimationsSettingsSection: View {
     @State private var editorIsRemote = false
     @State private var editedAnimation: CustomIdleAnimation?
     @State private var editingExistingAnimation: CustomIdleAnimation?
+    
+    private func reactionPicker(_ title: LocalizedStringKey, selection: Binding<CustomIdleAnimation?>) -> some View {
+        let idBinding = Binding<UUID?>(
+            get: {
+                guard let id = selection.wrappedValue?.id,
+                      customIdleAnimations.contains(where: { $0.id == id }) else { return nil }
+                return id
+            },
+            set: { newID in
+                selection.wrappedValue = newID.flatMap { id in
+                    customIdleAnimations.first(where: { $0.id == id })
+                }
+            }
+        )
+        return Picker(title, selection: idBinding) {
+            Text("Same as default").tag(nil as UUID?)
+            ForEach(customIdleAnimations) { animation in
+                Text(animation.name).tag(Optional(animation.id))
+            }
+        }
+    }
     
     var body: some View {
         Section {
@@ -111,6 +136,15 @@ struct IdleAnimationsSettingsSection: View {
                     .padding(.horizontal, 4)
                 }
                 .frame(height: 140)
+                
+                Text("Reactions")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                if deviceHasBattery {
+                    reactionPicker("While charging", selection: $idleAnimationWhenCharging)
+                    reactionPicker("On low battery", selection: $idleAnimationWhenLowBattery)
+                }
+                reactionPicker("At night", selection: $idleAnimationAtNight)
             } else {
                 Text("Enable \"Idle Animation\" to customize animations")
                     .font(.caption)

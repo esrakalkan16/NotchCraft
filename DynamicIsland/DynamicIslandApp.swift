@@ -34,6 +34,7 @@ struct DynamicNotchApp: App {
             Button("Settings") {
                 SettingsWindowController.shared.showWindow()
             }
+            ProfileMenu()
             Divider()
             Button("Restart NotchCraft") {
                 guard let bundleIdentifier = Bundle.main.bundleIdentifier else { return }
@@ -541,6 +542,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        NotchLayout.selfTest()
+        MainActor.assumeIsolated { ProfileManager.selfTest() }
+        CharacterReactions.selfTest()
+        #endif
+
         // Keep saved settings from enabling extension UI in this build.
         if Defaults[.enableThirdPartyExtensions] {
             Defaults[.enableThirdPartyExtensions] = false

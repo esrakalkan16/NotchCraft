@@ -32,14 +32,16 @@ struct TabModel: Identifiable {
     let view: NotchViews
     let experienceID: String?
     let accentColor: Color?
+    let kind: NotchTabKind?
 
-    init(label: String, icon: String, view: NotchViews, experienceID: String? = nil, accentColor: Color? = nil) {
+    init(label: String, icon: String, view: NotchViews, experienceID: String? = nil, accentColor: Color? = nil, kind: NotchTabKind? = nil) {
         self.id = experienceID.map { "extension-\($0)" } ?? "system-\(view)-\(label)"
         self.label = label
         self.icon = icon
         self.view = view
         self.experienceID = experienceID
         self.accentColor = accentColor
+        self.kind = kind
     }
 }
 
@@ -60,40 +62,54 @@ struct TabSelectionView: View {
     @Default(.showMirror) private var showMirror
     @Default(.showStandardMediaControls) private var showStandardMediaControls
     @Default(.enableMinimalisticUI) private var enableMinimalisticUI
+    @Default(.notchTabOrder) private var notchTabOrder
+    @Default(.notchHiddenTabs) private var notchHiddenTabs
     @Namespace var animation
     
     private var tabs: [TabModel] {
-        var tabsArray: [TabModel] = []
+        var systemTabs: [TabModel] = []
 
         if homeTabVisible {
-            tabsArray.append(TabModel(label: "Home", icon: "house.fill", view: .home))
+            systemTabs.append(TabModel(label: "Home", icon: "house.fill", view: .home, kind: .home))
         }
 
         if Defaults[.dynamicShelf] {
-            tabsArray.append(TabModel(label: "Shelf", icon: "tray.fill", view: .shelf))
+            systemTabs.append(TabModel(label: "Shelf", icon: "tray.fill", view: .shelf, kind: .shelf))
         }
         
         if enableTimerFeature && timerDisplayMode == .tab {
-            tabsArray.append(TabModel(label: "Timer", icon: "timer", view: .timer))
+            systemTabs.append(TabModel(label: "Timer", icon: "timer", view: .timer, kind: .timer))
         }
 
         // Stats tab only shown when stats feature is enabled
         if Defaults[.enableStatsFeature] {
-            tabsArray.append(TabModel(label: "Stats", icon: "chart.xyaxis.line", view: .stats))
+            systemTabs.append(TabModel(label: "Stats", icon: "chart.xyaxis.line", view: .stats, kind: .stats))
         }
 
         // Usage tab only shown when LLM usage feature is enabled
         if Defaults[.enableLLMUsageFeature] {
-            tabsArray.append(TabModel(label: "Usage", icon: "chart.bar.doc.horizontal", view: .llmUsage))
+            systemTabs.append(TabModel(label: "Usage", icon: "chart.bar.doc.horizontal", view: .llmUsage, kind: .usage))
         }
 
         if Defaults[.enableNotes] || (Defaults[.enableClipboardManager] && Defaults[.clipboardDisplayMode] == .separateTab) {
             let label = Defaults[.enableNotes] ? "Notes" : "Clipboard"
             let icon = Defaults[.enableNotes] ? "note.text" : "doc.on.clipboard"
-            tabsArray.append(TabModel(label: label, icon: icon, view: .notes))
+            systemTabs.append(TabModel(label: label, icon: icon, view: .notes, kind: .notes))
         }
         if Defaults[.enableTerminalFeature] {
-            tabsArray.append(TabModel(label: "Terminal", icon: "apple.terminal", view: .terminal))
+            systemTabs.append(TabModel(label: "Terminal", icon: "apple.terminal", view: .terminal, kind: .terminal))
+        }
+        var tabsArray: [TabModel] = []
+        let tabsByKind = Dictionary(
+            systemTabs.compactMap { tab in tab.kind.map { ($0, tab) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let availableKinds = systemTabs.compactMap { $0.kind }
+        let arrangedKinds = NotchLayout.arrange(availableKinds, order: notchTabOrder, hidden: notchHiddenTabs)
+        for kind in arrangedKinds {
+            if let tab = tabsByKind[kind] {
+                tabsArray.append(tab)
+            }
         }
         if extensionTabsEnabled {
             for payload in extensionTabPayloads {
@@ -148,6 +164,12 @@ struct TabSelectionView: View {
         .animation(.smooth(duration: 0.3), value: coordinator.currentView)
         .clipShape(Capsule())
         .onAppear {
+            ensureValidSelection(with: tabs)
+        }
+        .onChange(of: notchHiddenTabs) { _, _ in
+            ensureValidSelection(with: tabs)
+        }
+        .onChange(of: notchTabOrder) { _, _ in
             ensureValidSelection(with: tabs)
         }
     }

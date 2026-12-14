@@ -24,16 +24,49 @@ import Defaults
 struct IdleAnimationView: View {
     @Default(.selectedIdleAnimation) var selectedAnimation
     @Default(.animationTransformOverrides) var overrides
+    @Default(.customIdleAnimations) var customAnimations
+    @Default(.idleAnimationWhenCharging) var chargingAnimation
+    @Default(.idleAnimationWhenLowBattery) var lowBatteryAnimation
+    @Default(.idleAnimationAtNight) var nightAnimation
+    @Default(.lowBatteryHUDThreshold) var lowBatteryThreshold
+    @Default(.enableBatteryActivityMonitoring) var batteryMonitoringEnabled
+    @ObservedObject private var batteryModel = BatteryStatusViewModel.shared
+    private let deviceHasBattery = BatteryActivityManager.shared.hasBattery()
+    
+    private func effectiveAnimation(at date: Date) -> CustomIdleAnimation? {
+        // When monitoring is disabled the battery values may be stale, so treat it as "no battery".
+        let hasBattery = batteryMonitoringEnabled && deviceHasBattery
+        let mood = CharacterReactions.mood(
+            isPluggedIn: batteryModel.isPluggedIn,
+            batteryLevel: batteryModel.levelBattery,
+            lowThreshold: Float(lowBatteryThreshold),
+            hasBattery: hasBattery,
+            hour: Calendar.current.component(.hour, from: date)
+        )
+        return CharacterReactions.resolve(
+            mood: mood,
+            base: selectedAnimation,
+            charging: chargingAnimation,
+            lowBattery: lowBatteryAnimation,
+            night: nightAnimation,
+            available: customAnimations
+        )
+    }
     
     var body: some View {
-        Group {
-            if let animation = selectedAnimation {
-                AnimationContentView(animation: animation)
-                    .id("\(animation.id)-\(overrides[animation.id.uuidString]?.hashValue ?? 0)")  // Force recreation when override changes
-            } else {
-                // No animation selected
-                EmptyView()
+        TimelineView(.everyMinute) { context in
+            let animation = effectiveAnimation(at: context.date)
+            Group {
+                if let animation {
+                    AnimationContentView(animation: animation)
+                        .id("\(animation.id)-\(overrides[animation.id.uuidString]?.hashValue ?? 0)")  // Force recreation when override changes
+                        .transition(.opacity)
+                } else {
+                    // No animation selected
+                    EmptyView()
+                }
             }
+            .animation(.easeInOut(duration: 0.3), value: animation?.id)
         }
     }
 }

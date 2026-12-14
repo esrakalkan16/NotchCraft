@@ -48,6 +48,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case liveActivities
     case appearance
+    case layout
     case lockScreen
     case media
     case devices
@@ -72,7 +73,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
     /// Which sidebar group this tab belongs to.
     var group: SettingsTabGroup {
         switch self {
-        case .general, .appearance:                                          return .core
+        case .general, .appearance, .layout:                                 return .core
         case .media, .liveActivities, .lockScreen, .devices:                 return .mediaAndDisplay
         case .hudAndOSD, .battery:                                           return .system
         case .timer, .calendar, .notes:                                      return .productivity
@@ -89,6 +90,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return String(localized: "General")
         case .liveActivities: return String(localized: "Live Activities")
         case .appearance: return String(localized: "Appearance")
+        case .layout: return String(localized: "Layout")
         case .lockScreen: return String(localized: "Lock Screen")
         case .media: return String(localized: "Media")
         case .devices: return String(localized: "Devices")
@@ -115,6 +117,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return "gear"
         case .liveActivities: return "waveform.path.ecg"
         case .appearance: return "paintpalette"
+        case .layout: return "rectangle.3.group"
         case .lockScreen: return "lock.laptopcomputer"
         case .media: return "play.laptopcomputer"
         case .devices: return "headphones"
@@ -141,6 +144,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return .blue
         case .liveActivities: return .pink
         case .appearance: return .purple
+        case .layout: return Color(red: 0.0, green: 0.62, blue: 0.75)
         case .lockScreen: return .orange
         case .media: return .green
         case .devices: return Color(red: 0.1, green: 0.11, blue: 0.12)
@@ -478,6 +482,7 @@ struct SettingsView: View {
             // Core
             .general,
             .appearance,
+            .layout,
             // Media & Display
             .media,
             .liveActivities,
@@ -823,6 +828,10 @@ struct SettingsView: View {
             SettingsSearchEntry(tab: .appearance, title: "Idle Animation", keywords: ["face animation", "idle", "cool face"], highlightID: SettingsTab.appearance.highlightID(for: "Idle Animation")),
             SettingsSearchEntry(tab: .appearance, title: "App icon", keywords: ["app icon", "custom icon"], highlightID: SettingsTab.appearance.highlightID(for: "App icon")),
 
+            // Layout
+            SettingsSearchEntry(tab: .layout, title: "Notch tab order", keywords: ["layout", "tabs", "order", "reorder", "hide tabs", "drag"], highlightID: SettingsTab.layout.highlightID(for: "Notch tab order")),
+            SettingsSearchEntry(tab: .layout, title: "Profiles", keywords: ["profile", "preset", "switch", "save settings"], highlightID: SettingsTab.layout.highlightID(for: "Profiles")),
+
             // Lock Screen
             SettingsSearchEntry(tab: .lockScreen, title: "Preview lock screen widgets", keywords: ["preview", "lock screen", "widgets"], highlightID: SettingsTab.lockScreen.highlightID(for: "Preview lock screen widgets")),
             SettingsSearchEntry(tab: .lockScreen, title: "Enable lock screen live activity", keywords: ["lock screen", "live activity"], highlightID: SettingsTab.lockScreen.highlightID(for: "Enable lock screen live activity")),
@@ -945,6 +954,10 @@ struct SettingsView: View {
         case .appearance:
             SettingsForm(tab: .appearance) {
                 Appearance()
+            }
+        case .layout:
+            SettingsForm(tab: .layout) {
+                LayoutSettingsView()
             }
         case .lockScreen:
             SettingsForm(tab: .lockScreen) {
