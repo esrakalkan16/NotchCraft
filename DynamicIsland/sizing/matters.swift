@@ -57,42 +57,49 @@ func maxAllowedNotchWidth() -> CGFloat {
 
 // MARK: - Tab-Based Notch Width
 
-/// Counts the number of currently enabled standard notch tabs.
+/// Counts the standard notch tabs that are currently shown: enabled by their
+/// feature and not hidden in Settings > Layout.
 /// Mirrors the tab-building logic in ``TabSelectionView``.
 func enabledStandardTabCount() -> Int {
-    var count = 0
+    var available: [NotchTabKind] = []
 
     // Home tab
     if Defaults[.showStandardMediaControls] || Defaults[.showCalendar] || Defaults[.showMirror] {
-        count += 1
+        available.append(.home)
     }
 
     // Shelf tab
     if Defaults[.dynamicShelf] {
-        count += 1
+        available.append(.shelf)
     }
 
     // Timer tab (only in .tab display mode)
     if Defaults[.enableTimerFeature] && Defaults[.timerDisplayMode] == .tab {
-        count += 1
+        available.append(.timer)
     }
 
     // Stats tab
     if Defaults[.enableStatsFeature] {
-        count += 1
+        available.append(.stats)
+    }
+
+    // Usage tab
+    if Defaults[.enableLLMUsageFeature] {
+        available.append(.usage)
     }
 
     // Notes / Clipboard tab
     if Defaults[.enableNotes] || (Defaults[.enableClipboardManager] && Defaults[.clipboardDisplayMode] == .separateTab) {
-        count += 1
+        available.append(.notes)
     }
 
     // Terminal tab
     if Defaults[.enableTerminalFeature] {
-        count += 1
+        available.append(.terminal)
     }
 
-    return count
+    guard !available.isEmpty else { return 0 }
+    return NotchLayout.arrange(available, order: [], hidden: Defaults[.notchHiddenTabs]).count
 }
 
 /// Returns the recommended minimum notch width for the given tab count.
